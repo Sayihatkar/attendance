@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
+<title>Attendance Register</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f1f5f9;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#2563eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1120;--card:#151e31;--ink:#e2e8f0;--mut:#94a3b8;--line:#26334d;--pri:#60a5fa}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:90px}
+header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:20px 16px 56px}
+.wrap{max-width:900px;margin:auto}
+header h1{font-size:1.35rem}header p{opacity:.85;font-size:.9rem;margin-top:2px}
+header select{margin-top:10px}
+main{max-width:900px;margin:-40px auto 0;padding:0 12px}
+.view{display:none}.view.on{display:block;animation:f .25s}
+@keyframes f{from{opacity:0;transform:translateY(6px)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 4px 14px #0000000f}
+h2{font-size:1rem;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+.stat{margin:0}.stat b{font-size:1.8rem;display:block}.stat span{color:var(--mut);font-size:.8rem}
+input,select,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px 12px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}button:active{transform:scale(.97)}
+.btn{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:120px}
+label{font-size:.8rem;color:var(--mut);display:block}label input,label select{width:100%;margin-top:4px}
+.donut{width:150px;height:150px;border-radius:50%;margin:auto;display:grid;place-items:center}
+.donut div{width:108px;height:108px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.6rem;font-weight:700}
+.bars{display:flex;gap:10px;height:150px;align-items:flex-end}
+.bars div{flex:1;text-align:center;font-size:.72rem;color:var(--mut);height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:4px}
+.bars i{display:block;background:var(--pri);border-radius:6px 6px 0 0;min-height:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font-size:.75rem;padding:4px 10px;border-radius:99px;color:#fff}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal small{text-align:center;color:var(--mut)}
+.day{padding:6px 0;min-height:48px;text-align:center;line-height:1.3}
+.day em{display:block;font-style:normal;font-size:.65rem;font-weight:700}
+.day[data-s]{color:#fff;border-color:transparent}
+.day.today{outline:3px solid var(--ink)}
+.day:disabled{opacity:.3;cursor:default}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:200px;border:0;font-size:.85rem;color:var(--mut)}
+nav button.on{color:var(--pri);font-weight:700;background:var(--bg)}
+dialog{margin:auto;border:0;border-radius:18px;padding:18px;width:min(92vw,360px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#opts button{color:#fff;border:0}
+.note{font-size:.8rem;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🗓️ Attendance Register</h1>
+  <p id="sub"></p>
+  <select id="who" aria-label="Select staff"></select>
+</div></header>
+
+<main>
+<section class="view on" id="dash">
+  <div class="card"><h2 id="todayTitle">Today</h2>
+    <div class="row"><button class="btn" id="todayBtn">Edit today's entry</button></div></div>
+  <div class="stats" id="stats"></div>
+  <div class="two">
+    <div class="card"><h2>This month's attendance</h2><div class="donut" id="donut"><div id="pct"></div></div><div class="chips" id="chips"></div></div>
+    <div class="card"><h2>Last 6 months (%)</h2><div class="bars" id="bars"></div></div>
+  </div>
+</section>
+
+<section class="view" id="calv">
+  <div class="card">
+    <div class="nav"><button id="prev" aria-label="Previous month">◀</button><h2 id="mon" style="margin:0"></h2><button id="next" aria-label="Next month">▶</button></div>
+    <div class="cal" id="cal"></div>
+    <p class="note">Tap any date to change its entry.</p>
+  </div>
+  <div class="card"><h2>Apply leave for several days</h2>
+    <div class="row">
+      <label>From<input type="date" id="from"></label>
+      <label>To<input type="date" id="to"></label>
+      <label>Type<select id="type"></select></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="range">Apply</button></div>
+  </div>
+</section>
+
+<section class="view" id="setv">
+  <div class="card"><h2>Profile</h2>
+    <div class="row">
+      <label>Name<input id="name" maxlength="60"></label>
+      <label>Station / Office<input id="place" maxlength="60"></label>
+      <label>Start date<input type="date" id="start"></label>
+      <label>Weekly rest<select id="off"></select></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="save">Save</button></div>
+  </div>
+  <div class="card"><h2>Staff</h2><div class="row"><button id="add">+ Add staff</button><button id="del">Remove this staff</button></div></div>
+  <div class="card"><h2>Report and Backup</h2>
+    <div class="row"><button id="csv">Excel (CSV) report</button><button id="backup">Download backup</button><button id="restore">Restore backup</button></div>
+    <input type="file" id="file" accept=".json" hidden>
+    <p class="note">Data stays only on this device. Take a backup every month. This is your personal register, not an official office record.</p>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button class="on" data-v="dash">📊<br>Dashboard</button>
+  <button data-v="calv">📅<br>Calendar</button>
+  <button data-v="setv">⚙️<br>Settings</button>
+</nav>
+
+<dialog id="dlg"><h2 id="dlgTitle"></h2><div id="opts"></div>
+  <div class="row"><button id="reset">Reset to auto</button><button id="close">Close</button></div></dialog>
+
+<script>
+const S={P:['Present','#16a34a'],A:['Absent','#dc2626'],HD:['Half Day','#d97706'],CL:['Casual Leave','#7c3aed'],SL:['Sick Leave','#db2777'],LAP:['Earned Leave','#0891b2'],CR:['Comp Rest','#4f46e5'],H:['Holiday','#0d9488'],WO:['Rest','#64748b']};
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const KEY='attendance-v1';
+const $=id=>document.getElementById(id);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const date=s=>new Date(s+'T12:00:00');
+const today=()=>iso(new Date());
+const person=(name,place)=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,place,start:today(),off:0,rec:{}});
+
+function valid(d){
+  return d&&Array.isArray(d.people)&&d.people.length>0&&d.people.every(p=>p&&typeof p.name==='string'&&/^\d{4}-\d\d-\d\d$/.test(p.start)&&p.rec&&typeof p.rec==='object'&&Object.values(p.rec).every(r=>r&&S[r.s]));
+}
+let db,firstRun=false;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!valid(db)){db={people:[person('My Name','Office')],cur:0};firstRun=true}
+let view=new Date();view.setDate(1);
+const P=()=>db.people[db.cur]||db.people[0];
+
+function store(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Data was not saved. Check your storage.')}}
+const auto=(p,d)=>({s:d.getDay()===p.off?'WO':'P',a:1});
+/* Fills in every day missed while the app was closed */
+function fill(){
+  const end=today();
+  db.people.forEach(p=>{
+    for(let d=date(p.start);iso(d)<=end;d.setDate(d.getDate()+1)){
+      const k=iso(d);if(!p.rec[k])p.rec[k]=auto(p,d);
+    }
+  });
+  store();
+}
+function count(y,m){
+  const c={};Object.keys(S).forEach(k=>c[k]=0);
+  const pre=iso(new Date(y,m,1)).slice(0,7),p=P(),t=today();
+  for(const k in p.rec)if(k.startsWith(pre)&&k>=p.start&&k<=t)c[p.rec[k].s]++;
+  const work=c.P+c.A+c.HD+c.CL+c.SL+c.LAP+c.CR;
+  c.present=c.P+c.HD/2;
+  c.pct=work?Math.round(c.present*100/work):0;
+  return c;
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+
+function render(){
+  const p=P(),now=new Date(),t=today(),y=now.getFullYear(),m=now.getMonth();
+  $('who').replaceChildren(...db.people.map((x,i)=>new Option(x.name,i)));
+  $('who').value=db.cur;
+  $('sub').textContent=p.place+' • '+now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const r=p.rec[t];
+  $('todayTitle').textContent=r?'Today: '+S[r.s][0]+(r.a?' (auto)':' (manual)'):'Today: attendance has not started yet';
+
+  const c=count(y,m),leave=c.CL+c.SL+c.LAP+c.CR;
+  $('stats').replaceChildren(...[['Present',c.present,'P'],['Leave',leave,'CL'],['Absent',c.A,'A'],['Rest + Holiday',c.WO+c.H,'WO']].map(([n,v,k])=>{
+    const d=el('div',undefined,'card stat'),b=el('b',v);b.style.color=S[k][1];d.append(b,el('span',n+' (this month)'));return d}));
+  $('pct').textContent=c.pct+'%';
+  $('donut').style.background=`conic-gradient(#16a34a ${c.pct}%,var(--line) 0)`;
+  $('chips').replaceChildren(...Object.keys(S).filter(k=>c[k]).map(k=>{const e=el('span',S[k][0]+': '+c[k],'chip');e.style.background=S[k][1];return e}));
+  $('bars').replaceChildren(...[5,4,3,2,1,0].map(n=>{
+    const d=new Date(y,m-n,1),v=count(d.getFullYear(),d.getMonth()).pct,w=el('div'),i=el('i');
+    i.style.height=v*.75+'%';w.append(el('span',v?v+'%':'-'),i,el('span',d.toLocaleDateString('en-IN',{month:'short'})));return w}));
+
+  const vy=view.getFullYear(),vm=view.getMonth();
+  $('mon').textContent=view.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  const cells=['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>el('small',x));
+  for(let i=0;i<view.getDay();i++)cells.push(el('span'));
+  const last=new Date(vy,vm+1,0).getDate();
+  for(let n=1;n<=last;n++){
+    const k=iso(new Date(vy,vm,n)),b=el('button',n,'day'+(k===t?' today':'')),x=p.rec[k];
+    if(k<p.start)b.disabled=true;
+    else if(x){b.dataset.s=x.s;b.style.background=S[x.s][1];b.append(el('em',x.s))}
+    b.onclick=()=>edit(k);cells.push(b);
+  }
+  $('cal').replaceChildren(...cells);
+}
+function settings(){const p=P();$('name').value=p.name;$('place').value=p.place;$('start').value=p.start;$('off').value=p.off}
+
+let editing;
+function edit(k){
+  if(k<P().start)return alert('This date is before your start date.');
+  editing=k;
+  $('dlgTitle').textContent=date(k).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'long'});
+  $('dlg').showModal();
+}
+$('opts').replaceChildren(...Object.entries(S).map(([k,[n,col]])=>{
+  const b=el('button',n);b.style.background=col;
+  b.onclick=()=>{P().rec[editing]={s:k};store();$('dlg').close();render()};return b}));
+$('reset').onclick=()=>{if(editing>today())delete P().rec[editing];else P().rec[editing]=auto(P(),date(editing));store();$('dlg').close();render()};
+$('close').onclick=()=>$('dlg').close();
+$('todayBtn').onclick=()=>edit(today());
+
+Object.entries(S).forEach(([k,v])=>$('type').add(new Option(v[0],k)));$('type').value='CL';
+DAYS.forEach((d,i)=>$('off').add(new Option(d,i)));$('off').add(new Option('None',-1));
+$('range').onclick=()=>{
+  const a=$('from').value,b=$('to').value,p=P();
+  if(!a||!b||a>b)return alert('Choose valid dates.');
+  if(a<p.start)return alert('Dates must be on or after the start date.');
+  if((date(b)-date(a))/864e5>366)return alert('You can apply up to 1 year at a time.');
+  let n=0;
+  for(let d=date(a);iso(d)<=b;d.setDate(d.getDate()+1)){
+    if(d.getDay()===p.off)continue;          /* weekly rest is not counted as leave */
+    p.rec[iso(d)]={s:$('type').value};n++;
+  }
+  store();render();alert(n+' day(s) updated.');
+};
+
+$('save').onclick=()=>{
+  const p=P(),start=$('start').value,off=Number($('off').value);
+  if(!$('name').value.trim()||!start)return alert('Name and start date are required.');
+  const offChanged=off!==p.off;
+  p.name=$('name').value.trim();p.place=$('place').value.trim();p.start=start;p.off=off;
+  if(offChanged&&confirm('Also update past auto entries to the new rest day? Press Cancel if the rest day changed only from now.'))
+    for(const k in p.rec)if(p.rec[k].a)p.rec[k]=auto(p,date(k));
+  else if(offChanged)for(const k in p.rec)if(p.rec[k].a&&k>=today())p.rec[k]=auto(p,date(k));
+  fill();render();alert('Saved.');
+};
+$('add').onclick=()=>{
+  const n=(prompt('Staff name?')||'').trim().slice(0,60);if(!n)return;
+  db.people.push(person(n,P().place));db.cur=db.people.length-1;fill();render();settings();
+};
+$('del').onclick=()=>{
+  if(db.people.length<2)return alert('At least one staff member is required.');
+  if(!confirm(P().name+': delete the entire record?'))return;
+  db.people.splice(db.cur,1);db.cur=0;store();render();settings();
+};
+$('who').onchange=e=>{db.cur=Number(e.target.value);store();render();settings()};
+
+function download(name,text,type){
+  const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$('csv').onclick=()=>{
+  const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const rows=[['Name','Station','Date','Status','Entry']];
+  db.people.forEach(p=>Object.keys(p.rec).sort().filter(k=>k>=p.start).forEach(k=>
+    rows.push([p.name,p.place,k,S[p.rec[k].s][0],p.rec[k].a?'Auto':'Manual'])));
+  download('attendance-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
+};
+$('backup').onclick=()=>download('attendance-backup-'+today()+'.json',JSON.stringify(db),'application/json');
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());if(!valid(d))throw 0;
+    if(confirm('Replace current data with this backup?')){db=d;db.cur=0;fill();render();settings()}
+  }catch(x){alert('This is not a valid backup file.')}
+  e.target.value='';
+};
+
+$('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};
+$('next').onclick=()=>{view.setMonth(view.getMonth()+1);render()};
+function show(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+  scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+fill();render();settings();
+if(firstRun){show('setv');setTimeout(()=>alert('Welcome! Enter your name, station, start date and rest day, then press Save.'),100)}
+/* Add the new day after midnight or when the app is reopened */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){fill();render()}});
+setInterval(()=>{fill();render()},60000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
